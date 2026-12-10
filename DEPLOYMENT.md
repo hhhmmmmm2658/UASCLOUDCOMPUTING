@@ -13,7 +13,11 @@ Panduan ini menerbitkan frontend ke **Vercel**, menyimpan database dan dokumen d
 
 1. Buka [Supabase](https://supabase.com/dashboard), buat project baru, pilih organisasi, nama project, region, dan password database. Simpan password database dengan aman.
 2. Tunggu provisioning project selesai.
-3. Di project, buka **SQL Editor → New query**. Buka file `supabase/migrations/202612110001_initial_schema.sql` di repository, salin seluruh SQL, lalu jalankan.
+3. Di project, buka **SQL Editor → New query**. Jalankan file migration dari folder `supabase/migrations/` sesuai urutan nama:
+   - Project baru: jalankan `202612110001_initial_schema.sql`, lalu `202612110002_permissions_and_bucket_names.sql`.
+   - Project yang sudah menjalankan migration pertama: jalankan hanya `202612110002_permissions_and_bucket_names.sql`.
+
+   File migration kedua memberikan izin tabel kepada role `authenticated` (tetap dibatasi RLS) dan menghapus batas format nama bucket lama.
 4. Periksa **Table Editor**. Tabel `buckets`, `folders`, dan `files` harus tersedia. Tabel `buckets` harus memuat lima bucket wajib; tabel `folders` harus berisi folder contoh; Storage harus memuat bucket privat `educloud-files`.
 5. Buka **Authentication → Providers → Email** dan pastikan provider email aktif.
 6. Pada pengaturan **Authentication / Sign In**, nonaktifkan pendaftaran akun publik (Allow new users to sign up). Buat administrator melalui **Authentication → Users → Add user**. Gunakan email dan password kuat. Buat hanya akun admin yang memang diperlukan.

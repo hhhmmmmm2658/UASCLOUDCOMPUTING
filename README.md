@@ -15,7 +15,7 @@ Aplikasi web pengelolaan dokumen institusi pendidikan berbasis React, TypeScript
 ## Menjalankan secara lokal
 
 1. Gunakan Node.js 20.19+ atau 22.12+.
-2. Buat project Supabase dan jalankan `supabase/migrations/202612110001_initial_schema.sql` di SQL Editor.
+2. Buat project Supabase dan jalankan semua file `supabase/migrations/*.sql` di SQL Editor menurut urutan nama file.
 3. Buat akun administrator melalui **Supabase Dashboard → Authentication → Users → Add user**. Nonaktifkan pendaftaran publik di Authentication settings.
 4. Salin `.env.example` sebagai `.env.local`, lalu isi URL project dan publishable/anon key Supabase. Jangan pernah menggunakan `service_role` key di frontend.
 5. Jalankan:
@@ -27,7 +27,7 @@ Aplikasi web pengelolaan dokumen institusi pendidikan berbasis React, TypeScript
 
 6. Buka URL lokal yang dicetak Vite dan masuk menggunakan akun admin.
 
-Batas ukuran storage pada migration adalah 25 MiB per file. Setiap bucket wajib dan folder contoh disiapkan otomatis, tetapi file praktik UAS harus diunggah sendiri (minimal tiga file per bucket).
+Batas ukuran storage pada migration adalah 25 MiB per file. Nama bucket boleh memakai huruf besar, angka, spasi, dan simbol; nama tidak boleh kosong dan harus unik. Setiap bucket wajib dan folder contoh disiapkan otomatis, tetapi file praktik UAS harus diunggah sendiri (minimal tiga file per bucket).
 
 ## Deployment
 

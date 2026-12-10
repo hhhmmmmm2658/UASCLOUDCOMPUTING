@@ -5,8 +5,7 @@ create table if not exists public.buckets (
   name text not null unique,
   description text not null default '',
   created_at timestamptz not null default now(),
-  constraint buckets_name_not_blank check (length(btrim(name)) > 0),
-  constraint buckets_name_format check (name ~ '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$')
+  constraint buckets_name_not_blank check (length(btrim(name)) > 0)
 );
 
 create table if not exists public.folders (
@@ -88,6 +87,11 @@ create policy "Authenticated admins manage EduCloud objects"
   on storage.objects for all to authenticated
   using (bucket_id = 'educloud-files' and auth.uid() is not null)
   with check (bucket_id = 'educloud-files' and auth.uid() is not null);
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.buckets, public.folders, public.files to authenticated;
+grant usage on schema storage to authenticated;
+grant select, insert, update, delete on table storage.objects to authenticated;
 
 with required_buckets(name, description) as (
   values

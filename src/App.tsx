@@ -143,15 +143,15 @@ function App() {
   async function createBucket(event: ChangeEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
-    const normalizedName = bucketName.trim().toLowerCase();
-    if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(normalizedName)) {
-      setError("Nama bucket harus 3–63 karakter, huruf kecil, angka, atau tanda hubung.");
+    const name = bucketName.trim();
+    if (!name) {
+      setError("Nama bucket tidak boleh kosong.");
       return;
     }
     setBusy(true);
     setError("");
     const { error: insertError } = await supabase.from("buckets").insert({
-      name: normalizedName,
+      name,
       description: bucketDescription.trim(),
     });
     setBusy(false);
@@ -518,8 +518,8 @@ function App() {
               </section>
               <form className="create-card" onSubmit={(event) => void createBucket(event)}>
                 <div className="create-card-icon">＋</div><span className="eyebrow">RUANG PENYIMPANAN</span><h2>Buat bucket baru</h2><p>Kelompokkan dokumen institusi berdasarkan kategori.</p>
-                <label htmlFor="new-bucket">Nama bucket</label><input id="new-bucket" value={bucketName} onChange={(event) => setBucketName(event.target.value)} placeholder="contoh: bucket-perpustakaan" maxLength={63} required />
-                <small className="field-hint">3–63 karakter, huruf kecil, angka, atau tanda hubung.</small>
+                <label htmlFor="new-bucket">Nama bucket</label><input id="new-bucket" value={bucketName} onChange={(event) => setBucketName(event.target.value)} placeholder="Nama bucket bebas" required />
+                <small className="field-hint">Boleh memakai huruf besar, angka, spasi, dan simbol.</small>
                 <label htmlFor="bucket-description">Deskripsi</label><textarea id="bucket-description" value={bucketDescription} onChange={(event) => setBucketDescription(event.target.value)} placeholder="Fungsi penyimpanan bucket ini" rows={3} />
                 <button className="button primary full-width" type="submit" disabled={busy}>Buat bucket <span>→</span></button>
               </form>
