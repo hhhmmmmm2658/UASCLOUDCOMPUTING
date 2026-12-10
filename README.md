@@ -6,9 +6,9 @@ Aplikasi web pengelolaan dokumen institusi pendidikan berbasis React, TypeScript
 
 - Dashboard dengan ringkasan bucket, folder, file, serta ukuran penyimpanan.
 - Lima bucket wajib dan folder contoh dibuat oleh migration Supabase.
-- Membuat dan menghapus bucket/folder; penghapusan menampilkan konfirmasi.
+- CRUD bucket dan folder (buat, lihat, ubah nama/deskripsi, hapus); penghapusan menampilkan konfirmasi.
 - Upload melalui pemilih file atau drag-and-drop: PDF, DOCX, XLSX, JPG, maksimal 25 MB per file.
-- Pencarian nama file, informasi file, unduh dengan signed URL, dan hapus file.
+- Pencarian nama file, informasi file, ubah nama file, unduh dengan signed URL, dan hapus file.
 - Supabase Auth untuk admin; kebijakan RLS membatasi database dan object storage kepada pengguna yang terautentikasi.
 - Desain responsif untuk desktop dan layar kecil.
 

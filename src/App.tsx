@@ -165,6 +165,35 @@ function App() {
     await loadWorkspace();
   }
 
+  async function editBucket(bucket: Bucket) {
+    if (!supabase) return;
+    const enteredName = window.prompt("Nama bucket", bucket.name);
+    if (enteredName === null) return;
+    const name = enteredName.trim();
+    if (!name) {
+      setError("Nama bucket tidak boleh kosong.");
+      return;
+    }
+    const description = window.prompt("Deskripsi bucket", bucket.description);
+    if (description === null) return;
+    setBusy(true);
+    setError("");
+    const { error: updateError } = await supabase
+      .from("buckets")
+      .update({ name, description: description.trim() })
+      .eq("id", bucket.id);
+    setBusy(false);
+    if (updateError) {
+      setError(updateError.code === "23505" ? "Nama bucket tersebut sudah digunakan." : updateError.message);
+      return;
+    }
+    if (selectedBucket?.id === bucket.id) {
+      setSelectedBucket({ ...selectedBucket, name, description: description.trim() });
+    }
+    showMessage("Bucket berhasil diperbarui.");
+    await loadWorkspace();
+  }
+
   async function createFolder(event: ChangeEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase || !selectedBucket) return;
@@ -183,6 +212,31 @@ function App() {
     }
     setFolderName("");
     showMessage("Folder berhasil dibuat.");
+    await loadWorkspace();
+  }
+
+  async function editFolder(folder: Folder) {
+    if (!supabase) return;
+    const enteredName = window.prompt("Nama folder", folder.name);
+    if (enteredName === null) return;
+    const name = enteredName.trim();
+    if (!name) {
+      setError("Nama folder tidak boleh kosong.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const { error: updateError } = await supabase
+      .from("folders")
+      .update({ name })
+      .eq("id", folder.id);
+    setBusy(false);
+    if (updateError) {
+      setError(updateError.code === "23505" ? "Folder dengan nama tersebut sudah ada." : updateError.message);
+      return;
+    }
+    if (selectedFolder?.id === folder.id) setSelectedFolder({ ...selectedFolder, name });
+    showMessage("Folder berhasil diperbarui.");
     await loadWorkspace();
   }
 
@@ -313,12 +367,40 @@ function App() {
     setError("");
     const { data, error: downloadError } = await supabase.storage
       .from(STORAGE_BUCKET)
-      .createSignedUrl(file.storage_path, 60);
+      .createSignedUrl(file.storage_path, 60, { download: file.name });
     if (downloadError) {
       setError(`Gagal menyiapkan unduhan: ${downloadError.message}`);
       return;
     }
     window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  }
+
+  async function editFile(file: StoredFile) {
+    if (!supabase) return;
+    const enteredName = window.prompt("Nama file (termasuk ekstensi)", file.name);
+    if (enteredName === null) return;
+    const name = enteredName.trim();
+    if (!name) {
+      setError("Nama file tidak boleh kosong.");
+      return;
+    }
+    if (fileExtension(name) !== file.extension) {
+      setError(`Ekstensi file harus tetap .${file.extension}.`);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const { error: updateError } = await supabase
+      .from("files")
+      .update({ name })
+      .eq("id", file.id);
+    setBusy(false);
+    if (updateError) {
+      setError(`Nama file gagal diperbarui: ${updateError.message}`);
+      return;
+    }
+    showMessage("Nama file berhasil diperbarui.");
+    await loadWorkspace();
   }
 
   async function removeFile(file: StoredFile) {
@@ -488,7 +570,7 @@ function App() {
                     const details = REQUIRED_BUCKETS.find((item) => item.name === bucket.name) ?? { color: "blue", icon: "B" };
                     const bucketFiles = files.filter((file) => file.bucket_id === bucket.id);
                     return <article className="bucket-card" key={bucket.id} onClick={() => openBucket(bucket)} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") openBucket(bucket); }}>
-                      <div className="bucket-card-top"><div className={`bucket-icon ${details.color}`}>{details.icon}</div><button className="icon-button" title={`Hapus ${bucket.name}`} onClick={(event) => { event.stopPropagation(); void removeBucket(bucket); }}>···</button></div>
+                      <div className="bucket-card-top"><div className={`bucket-icon ${details.color}`}>{details.icon}</div><div className="card-actions"><button className="icon-button" title={`Edit ${bucket.name}`} aria-label={`Edit ${bucket.name}`} disabled={busy} onClick={(event) => { event.stopPropagation(); void editBucket(bucket); }}>✎</button><button className="icon-button" title={`Hapus ${bucket.name}`} aria-label={`Hapus ${bucket.name}`} disabled={busy} onClick={(event) => { event.stopPropagation(); void removeBucket(bucket); }}>×</button></div></div>
                       <h3>{bucket.name}</h3><p>{bucket.description}</p>
                       <div className="bucket-meta"><span><b>{folders.filter((folder) => folder.bucket_id === bucket.id).length}</b> folder</span><span><b>{bucketFiles.length}</b> file</span><span>{formatBytes(bucketFiles.reduce((sum, file) => sum + Number(file.size), 0))}</span></div>
                       <div className="bucket-card-footer"><span><i className="status-dot" /> Bucket aktif</span><span className="arrow-circle">→</span></div>
@@ -501,7 +583,7 @@ function App() {
 
               <section className="section-block recent-section">
                 <div className="section-heading"><div><h2>File terbaru</h2><p>Dokumen yang terakhir ditambahkan.</p></div><button className="text-button" onClick={() => { setView("search"); setSearch(""); }}>Cari file <span>→</span></button></div>
-                <FileTable files={files.slice(0, 5)} onDownload={downloadFile} onDelete={removeFile} busy={busy} />
+                <FileTable files={files.slice(0, 5)} onDownload={downloadFile} onRename={editFile} onDelete={removeFile} busy={busy} />
               </section>
             </>
           )}
@@ -512,7 +594,7 @@ function App() {
                 <div className="bucket-grid">
                   {buckets.map((bucket) => {
                     const details = REQUIRED_BUCKETS.find((item) => item.name === bucket.name) ?? { color: "blue", icon: "B" };
-                    return <article className="bucket-card" key={bucket.id} onClick={() => openBucket(bucket)} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") openBucket(bucket); }}><div className="bucket-card-top"><div className={`bucket-icon ${details.color}`}>{details.icon}</div><button className="icon-button" title={`Hapus ${bucket.name}`} onClick={(event) => { event.stopPropagation(); void removeBucket(bucket); }}>···</button></div><h3>{bucket.name}</h3><p>{bucket.description}</p><div className="bucket-meta"><span><b>{folders.filter((folder) => folder.bucket_id === bucket.id).length}</b> folder</span><span><b>{files.filter((file) => file.bucket_id === bucket.id).length}</b> file</span></div><div className="bucket-card-footer"><span><i className="status-dot" /> Bucket aktif</span><span className="arrow-circle">→</span></div></article>;
+                    return <article className="bucket-card" key={bucket.id} onClick={() => openBucket(bucket)} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") openBucket(bucket); }}><div className="bucket-card-top"><div className={`bucket-icon ${details.color}`}>{details.icon}</div><div className="card-actions"><button className="icon-button" title={`Edit ${bucket.name}`} aria-label={`Edit ${bucket.name}`} disabled={busy} onClick={(event) => { event.stopPropagation(); void editBucket(bucket); }}>✎</button><button className="icon-button" title={`Hapus ${bucket.name}`} aria-label={`Hapus ${bucket.name}`} disabled={busy} onClick={(event) => { event.stopPropagation(); void removeBucket(bucket); }}>×</button></div></div><h3>{bucket.name}</h3><p>{bucket.description}</p><div className="bucket-meta"><span><b>{folders.filter((folder) => folder.bucket_id === bucket.id).length}</b> folder</span><span><b>{files.filter((file) => file.bucket_id === bucket.id).length}</b> file</span></div><div className="bucket-card-footer"><span><i className="status-dot" /> Bucket aktif</span><span className="arrow-circle">→</span></div></article>;
                   })}
                 </div>
               </section>
@@ -530,13 +612,13 @@ function App() {
             <section className="section-block browser-section">
               <div className="browser-toolbar">
                 <div className="breadcrumb-path"><button onClick={() => { setSelectedBucket(null); setSelectedFolder(null); }}>Semua bucket</button><span>/</span><button onClick={() => setSelectedFolder(null)}>{selectedBucket.name}</button>{selectedFolder && <><span>/</span><strong>{selectedFolder.name}</strong></>}</div>
-                <button className="button danger-outline small" onClick={() => void removeBucket(selectedBucket)}>Hapus bucket</button>
+                <div className="browser-actions"><button className="button secondary small" disabled={busy} onClick={() => void editBucket(selectedBucket)}>Edit bucket</button><button className="button danger-outline small" disabled={busy} onClick={() => void removeBucket(selectedBucket)}>Hapus bucket</button></div>
               </div>
               <div className="browser-heading"><div><h2>{selectedFolder ? `File dalam ${selectedFolder.name}` : "Struktur folder"}</h2><p>{selectedFolder ? "Unggah dan kelola dokumen dalam folder ini." : selectedBucket.description || "Pilih folder untuk melihat dokumen."}</p></div></div>
               {!selectedFolder && (
                 <>
                   <form className="inline-create" onSubmit={(event) => void createFolder(event)}><span className="inline-icon">▰</span><input aria-label="Nama folder baru" value={folderName} onChange={(event) => setFolderName(event.target.value)} placeholder="Nama folder baru..." required /><button className="button secondary" type="submit" disabled={busy}>＋ Buat folder</button></form>
-                  {foldersForBucket.length > 0 ? <div className="folder-grid">{foldersForBucket.map((folder) => <article className="folder-card" key={folder.id}><button className="folder-open" onClick={() => openFolder(folder)}><span className="folder-symbol">▰</span><span><strong>{folder.name}</strong><small>{files.filter((file) => file.folder_id === folder.id).length} file · {formatBytes(files.filter((file) => file.folder_id === folder.id).reduce((sum, file) => sum + Number(file.size), 0))}</small></span><span className="folder-arrow">→</span></button><button className="folder-delete" aria-label={`Hapus folder ${folder.name}`} title="Hapus folder" onClick={() => void removeFolder(folder)}>×</button></article>)}</div> : !loading && <div className="empty-state">Folder belum tersedia. Buat folder untuk mulai mengelola dokumen.</div>}
+                  {foldersForBucket.length > 0 ? <div className="folder-grid">{foldersForBucket.map((folder) => <article className="folder-card" key={folder.id}><button className="folder-open" onClick={() => openFolder(folder)}><span className="folder-symbol">▰</span><span><strong>{folder.name}</strong><small>{files.filter((file) => file.folder_id === folder.id).length} file · {formatBytes(files.filter((file) => file.folder_id === folder.id).reduce((sum, file) => sum + Number(file.size), 0))}</small></span><span className="folder-arrow">→</span></button><div className="folder-actions"><button className="folder-edit" aria-label={`Edit folder ${folder.name}`} title="Edit folder" disabled={busy} onClick={() => void editFolder(folder)}>✎</button><button className="folder-delete" aria-label={`Hapus folder ${folder.name}`} title="Hapus folder" disabled={busy} onClick={() => void removeFolder(folder)}>×</button></div></article>)}</div> : !loading && <div className="empty-state">Folder belum tersedia. Buat folder untuk mulai mengelola dokumen.</div>}
                 </>
               )}
               {selectedFolder && (
@@ -546,7 +628,7 @@ function App() {
                     <input ref={fileInput} className="visually-hidden" type="file" accept=".pdf,.docx,.xlsx,.jpg,.jpeg" multiple onChange={(event) => void handleFileChange(event)} />
                   </div>
                   <div className="file-list-heading"><div><h3>Dokumen</h3><span>{filesForFolder.length} file</span></div></div>
-                  <FileTable files={filesForFolder} onDownload={downloadFile} onDelete={removeFile} busy={busy} />
+                  <FileTable files={filesForFolder} onDownload={downloadFile} onRename={editFile} onDelete={removeFile} busy={busy} />
                 </>
               )}
             </section>
@@ -555,7 +637,7 @@ function App() {
           {view === "search" && (
             <section className="search-page">
               <form className="search-form" onSubmit={(event) => void searchFiles(event)}><span>⌕</span><input autoFocus aria-label="Kata kunci pencarian" placeholder="Cari berdasarkan nama file..." value={search} onChange={(event) => setSearch(event.target.value)} /><button className="button primary" type="submit" disabled={busy}>Cari file</button></form>
-              {searchResults.length > 0 ? <><div className="search-result-label">Menampilkan <strong>{searchResults.length} hasil</strong> untuk “{search}”</div><FileTable files={searchResults} onDownload={downloadFile} onDelete={removeFile} busy={busy} showLocation /></> : <div className="search-empty"><div className="search-empty-icon">⌕</div><h2>{search ? "Tidak ada hasil ditemukan" : "Cari dokumen Anda"}</h2><p>{search ? `Tidak ada file yang cocok dengan “${search}”. Coba kata kunci lain.` : "Masukkan nama dokumen untuk mencari di seluruh bucket."}</p></div>}
+              {searchResults.length > 0 ? <><div className="search-result-label">Menampilkan <strong>{searchResults.length} hasil</strong> untuk “{search}”</div><FileTable files={searchResults} onDownload={downloadFile} onRename={editFile} onDelete={removeFile} busy={busy} showLocation /></> : <div className="search-empty"><div className="search-empty-icon">⌕</div><h2>{search ? "Tidak ada hasil ditemukan" : "Cari dokumen Anda"}</h2><p>{search ? `Tidak ada file yang cocok dengan “${search}”. Coba kata kunci lain.` : "Masukkan nama dokumen untuk mencari di seluruh bucket."}</p></div>}
             </section>
           )}
         </div>
@@ -566,9 +648,9 @@ function App() {
   );
 }
 
-function FileTable({ files, onDownload, onDelete, busy, showLocation = false }: { files: StoredFile[]; onDownload: (file: StoredFile) => void; onDelete: (file: StoredFile) => void; busy: boolean; showLocation?: boolean }) {
+function FileTable({ files, onDownload, onRename, onDelete, busy, showLocation = false }: { files: StoredFile[]; onDownload: (file: StoredFile) => void; onRename: (file: StoredFile) => void; onDelete: (file: StoredFile) => void; busy: boolean; showLocation?: boolean }) {
   if (files.length === 0) return <div className="empty-state">Belum ada file. Unggah dokumen untuk mulai mengisi penyimpanan.</div>;
-  return <div className="table-wrap"><table className="file-table"><thead><tr><th>NAMA FILE</th>{showLocation && <th>LOKASI</th>}<th>UKURAN</th><th>TANGGAL UNGGAH</th><th>AKSI</th></tr></thead><tbody>{files.map((file) => <tr key={file.id}><td><div className="file-name-cell"><span className={`file-type ${file.extension}`}>{file.extension.toUpperCase()}</span><span><strong>{file.name}</strong><small>{file.content_type}</small></span></div></td>{showLocation && <td><span className="location-cell">{file.buckets?.name ?? "—"} <span>/</span> {file.folders?.name ?? "—"}</span></td>}<td className="nowrap">{formatBytes(Number(file.size))}</td><td className="nowrap">{formatDate(file.uploaded_at)}</td><td><div className="file-actions"><button title="Unduh file" aria-label={`Unduh ${file.name}`} onClick={() => onDownload(file)}>↓</button><button title="Hapus file" aria-label={`Hapus ${file.name}`} disabled={busy} onClick={() => onDelete(file)}>×</button></div></td></tr>)}</tbody></table></div>;
+  return <div className="table-wrap"><table className="file-table"><thead><tr><th>NAMA FILE</th>{showLocation && <th>LOKASI</th>}<th>UKURAN</th><th>TANGGAL UNGGAH</th><th>AKSI</th></tr></thead><tbody>{files.map((file) => <tr key={file.id}><td><div className="file-name-cell"><span className={`file-type ${file.extension}`}>{file.extension.toUpperCase()}</span><span><strong>{file.name}</strong><small>{file.content_type}</small></span></div></td>{showLocation && <td><span className="location-cell">{file.buckets?.name ?? "—"} <span>/</span> {file.folders?.name ?? "—"}</span></td>}<td className="nowrap">{formatBytes(Number(file.size))}</td><td className="nowrap">{formatDate(file.uploaded_at)}</td><td><div className="file-actions"><button title="Ubah nama file" aria-label={`Ubah nama ${file.name}`} disabled={busy} onClick={() => onRename(file)}>✎</button><button title="Unduh file" aria-label={`Unduh ${file.name}`} onClick={() => onDownload(file)}>↓</button><button title="Hapus file" aria-label={`Hapus ${file.name}`} disabled={busy} onClick={() => onDelete(file)}>×</button></div></td></tr>)}</tbody></table></div>;
 }
 
 export default App;
