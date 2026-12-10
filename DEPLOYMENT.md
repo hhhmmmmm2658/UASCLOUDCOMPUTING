@@ -84,7 +84,7 @@ Gunakan akun admin dan file uji, bukan dokumen asli:
 6. Hapus satu file dan satu folder/bucket contoh hanya jika isinya aman untuk dihapus; konfirmasi harus muncul. Hindari menghapus bucket wajib selama demonstrasi.
 7. Buat sedikitnya tiga file contoh di setiap bucket untuk memenuhi AT-06. Pastikan jumlah dan pencarian benar setelah refresh.
 8. Uji URL dari perangkat/browser lain dan pastikan tidak bergantung pada localhost.
-9. Di Supabase Storage, pastikan objek tersimpan di `educloud-files` yang privat. URL unduhan bersifat sementara.
+9. Di Supabase Storage, pastikan objek tersimpan di `educloud-files` yang privat, dengan folder virtual bernama bucket dan folder aplikasi. File lama dipindahkan ke struktur tersebut ketika workspace dimuat setelah rilis ini. URL unduhan bersifat sementara.
 
 ## 7. Pengembangan dan deployment ulang
 

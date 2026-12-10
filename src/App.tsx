@@ -26,6 +26,16 @@ function fileExtension(name: string): string {
   return extension === "jpeg" ? "jpg" : extension;
 }
 
+function storageSegment(value: string): string {
+  const segment = value.trim().replace(/[\\/]/g, "_").replace(/[\u0000-\u001f\u007f]/g, "_");
+  if (!segment || segment === "." || segment === "..") return `_${segment}`;
+  return segment;
+}
+
+function storagePathPrefix(bucketName: string, folderName: string): string {
+  return `${storageSegment(bucketName)}/${storageSegment(folderName)}`;
+}
+
 function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -49,6 +59,34 @@ function App() {
   const [folderName, setFolderName] = useState("");
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  async function ensureDriveLikeStoragePath(file: StoredFile): Promise<string | null> {
+    if (!supabase || !file.buckets?.name || !file.folders?.name) {
+      return `Lokasi bucket atau folder file "${file.name}" tidak dapat dibaca.`;
+    }
+    const prefix = storagePathPrefix(file.buckets.name, file.folders.name);
+    const safeName = storageSegment(file.name);
+    const currentName = file.storage_path.split("/").pop() ?? "";
+    if (file.storage_path.startsWith(`${prefix}/`) && currentName.endsWith(`-${safeName}`)) return null;
+
+    const nextPath = `${prefix}/${crypto.randomUUID()}-${safeName}`;
+    const { error: moveError } = await supabase.storage.from(STORAGE_BUCKET).move(file.storage_path, nextPath);
+    if (moveError) {
+      return `Gagal memindahkan "${file.name}" ke folder Storage "${prefix}": ${moveError.message}`;
+    }
+    const { error: updateError } = await supabase
+      .from("files")
+      .update({ storage_path: nextPath })
+      .eq("id", file.id);
+    if (updateError) {
+      const { error: rollbackError } = await supabase.storage.from(STORAGE_BUCKET).move(nextPath, file.storage_path);
+      return rollbackError
+        ? `Path metadata "${file.name}" gagal diperbarui (${updateError.message}) dan pemindahan file gagal dipulihkan (${rollbackError.message}).`
+        : `Path metadata "${file.name}" gagal diperbarui: ${updateError.message}`;
+    }
+    file.storage_path = nextPath;
+    return null;
+  }
 
   useEffect(() => {
     if (!supabase) {
@@ -88,15 +126,23 @@ function App() {
         .select("*, buckets(name), folders(name)")
         .order("uploaded_at", { ascending: false }),
     ]);
-    setLoading(false);
     const failure = bucketResult.error ?? folderResult.error ?? fileResult.error;
     if (failure) {
+      setLoading(false);
       setError(failure.message);
       return;
     }
     setBuckets(bucketResult.data ?? []);
     setFolders(folderResult.data ?? []);
-    setFiles((fileResult.data ?? []) as StoredFile[]);
+    const loadedFiles = (fileResult.data ?? []) as StoredFile[];
+    let storageMigrationError = "";
+    for (const file of loadedFiles) {
+      const migrationError = await ensureDriveLikeStoragePath(file);
+      if (migrationError && !storageMigrationError) storageMigrationError = migrationError;
+    }
+    setLoading(false);
+    setFiles(loadedFiles);
+    if (storageMigrationError) setError(storageMigrationError);
   }, []);
 
   useEffect(() => {
@@ -313,8 +359,7 @@ function App() {
     for (const file of candidates) {
       const extension = fileExtension(file.name);
       const type = FILE_TYPES[extension];
-      const cleanName = file.name.replace(/[\\/]/g, "_");
-      const storagePath = `${selectedBucket.id}/${selectedFolder.id}/${crypto.randomUUID()}-${cleanName}`;
+      const storagePath = `${storagePathPrefix(selectedBucket.name, selectedFolder.name)}/${crypto.randomUUID()}-${storageSegment(file.name)}`;
       const { error: storageError } = await supabase.storage
         .from(STORAGE_BUCKET)
         .upload(storagePath, file, { contentType: type.contentType, upsert: false });

@@ -9,6 +9,7 @@ Aplikasi web pengelolaan dokumen institusi pendidikan berbasis React, TypeScript
 - CRUD bucket dan folder (buat, lihat, ubah nama/deskripsi, hapus); penghapusan menampilkan konfirmasi.
 - Upload melalui pemilih file atau drag-and-drop: PDF, DOCX, XLSX, JPG, maksimal 25 MB per file.
 - Pencarian nama file, informasi file, ubah nama file, unduh dengan signed URL, dan hapus file.
+- Objek Storage ditata dalam folder virtual `nama-bucket/nama-folder`; file lama dipindahkan otomatis saat workspace dimuat, tanpa mengubah tampilan.
 - Supabase Auth untuk admin; kebijakan RLS membatasi database dan object storage kepada pengguna yang terautentikasi.
 - Desain responsif untuk desktop dan layar kecil.
 
