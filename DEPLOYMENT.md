@@ -20,11 +20,11 @@ Panduan ini menerbitkan frontend ke **Vercel**, menyimpan database dan dokumen d
    File migration kedua memberikan izin tabel kepada role `authenticated` (tetap dibatasi RLS) dan menghapus batas format nama bucket lama.
 4. Periksa **Table Editor**. Tabel `buckets`, `folders`, dan `files` harus tersedia. Tabel `buckets` harus memuat lima bucket wajib; tabel `folders` harus berisi folder contoh; Storage harus memuat bucket privat `educloud-files`.
 5. Buka **Authentication → Providers → Email** dan pastikan provider email aktif.
-6. Pada pengaturan **Authentication / Sign In**, nonaktifkan pendaftaran akun publik (Allow new users to sign up). Buat administrator melalui **Authentication → Users → Add user**. Gunakan email dan password kuat. Buat hanya akun admin yang memang diperlukan.
+6. Pada pengaturan **Authentication / Sign In**, aktifkan pendaftaran akun (Allow new users to sign up) agar pengunjung dapat mendaftar melalui halaman aplikasi. Aktifkan konfirmasi email jika ingin mewajibkan verifikasi sebelum masuk. Setiap akun yang berhasil masuk memiliki hak admin penuh untuk semua bucket dan file; untuk aplikasi produksi, jangan membuka pendaftaran publik sebelum menerapkan pembatasan akses per pengguna.
 7. Dari **Project Settings → API** (atau **Data API**), salin **Project URL** dan **publishable key** (pada project lama dapat tertulis `anon`/`public` key). Nilai ini dipakai di aplikasi browser. Jangan salin atau menaruh `service_role`/secret key ke frontend atau GitHub.
 8. (Opsional, untuk autentikasi email produksi) Atur Site URL dan redirect URLs ke domain Vercel di **Authentication → URL Configuration** setelah domain Vercel tersedia.
 
-Migration menerapkan Row Level Security pada tabel dan objek Storage; operasi hanya dapat dilakukan oleh pengguna terautentikasi. Bucket objek bersifat privat dan unduhan menggunakan signed URL yang berlaku 60 detik. Semua pengguna yang diizinkan masuk memiliki hak admin penuh dalam demonstrasi ini.
+Migration menerapkan Row Level Security pada tabel dan objek Storage; operasi hanya dapat dilakukan oleh pengguna terautentikasi. Bucket objek bersifat privat dan unduhan menggunakan signed URL yang berlaku 60 detik. Dalam demonstrasi ini, semua akun yang mendaftar dan berhasil masuk memiliki hak admin penuh.
 
 ## 3. Simpan source code di GitHub
 

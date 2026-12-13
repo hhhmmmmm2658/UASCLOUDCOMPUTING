@@ -39,9 +39,12 @@ function storagePathPrefix(bucketName: string, folderName: string): string {
 function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [authError, setAuthError] = useState("");
+  const [authMessage, setAuthMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -169,9 +172,29 @@ function App() {
     if (!supabase) return;
     setBusy(true);
     setAuthError("");
+    setAuthMessage("");
     const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (signInError) setAuthError(signInError.message);
+  }
+
+  async function signUp(event: ChangeEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    if (password !== confirmPassword) {
+      setAuthError("Konfirmasi kata sandi tidak cocok.");
+      return;
+    }
+    setBusy(true);
+    setAuthError("");
+    setAuthMessage("");
+    const { data, error: signUpError } = await supabase.auth.signUp({ email, password });
+    setBusy(false);
+    if (signUpError) {
+      setAuthError(signUpError.message);
+    } else if (!data.session) {
+      setAuthMessage("Pendaftaran berhasil. Periksa email untuk konfirmasi, lalu masuk.");
+    }
   }
 
   async function signOut() {
@@ -538,18 +561,32 @@ function App() {
           <span className="login-footer">EDUCLOUD STORAGE · CLOUD COMPUTING</span>
         </div>
         <div className="login-panel">
-          <form className="login-form" onSubmit={signIn}>
-            <span className="eyebrow">SELAMAT DATANG KEMBALI</span>
-            <h2>Masuk ke akun admin</h2>
-            <p>Gunakan email dan kata sandi administrator Supabase Anda.</p>
+          <form className="login-form" onSubmit={authMode === "signin" ? signIn : signUp}>
+            <span className="eyebrow">{authMode === "signin" ? "SELAMAT DATANG KEMBALI" : "BUAT AKUN BARU"}</span>
+            <h2>{authMode === "signin" ? "Masuk ke akun" : "Daftar akun"}</h2>
+            <p>{authMode === "signin" ? "Masuk menggunakan email dan kata sandi Anda." : "Daftar menggunakan email yang aktif dan kata sandi."}</p>
             {authError && <div className="alert error" role="alert">{authError}</div>}
             {error && <div className="alert error" role="alert">{error}</div>}
+            {authMessage && <div className="alert success" role="status">{authMessage}</div>}
             <label htmlFor="email">Email</label>
             <input id="email" type="email" autoComplete="username" placeholder="admin@kampus.ac.id" value={email} onChange={(event) => setEmail(event.target.value)} required />
             <label htmlFor="password">Kata sandi</label>
-            <input id="password" type="password" autoComplete="current-password" placeholder="Masukkan kata sandi" value={password} onChange={(event) => setPassword(event.target.value)} required />
-            <button className="button primary login-button" type="submit" disabled={busy}>{busy ? "Memproses..." : "Masuk ke dashboard"}<span>→</span></button>
-            <div className="login-note"><span>↗</span><span>Akun admin dibuat melalui Supabase Dashboard.<br />Pendaftaran publik tidak diaktifkan.</span></div>
+            <input id="password" type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} placeholder="Masukkan kata sandi" value={password} onChange={(event) => setPassword(event.target.value)} minLength={authMode === "signup" ? 6 : undefined} required />
+            {authMode === "signup" && (
+              <>
+                <label htmlFor="confirm-password">Konfirmasi kata sandi</label>
+                <input id="confirm-password" type="password" autoComplete="new-password" placeholder="Ulangi kata sandi" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={6} required />
+              </>
+            )}
+            <button className="button primary login-button" type="submit" disabled={busy}>{busy ? "Memproses..." : authMode === "signin" ? "Masuk ke dashboard" : "Buat akun"}<span>→</span></button>
+            <button className="login-switch" type="button" onClick={() => {
+              setAuthMode(authMode === "signin" ? "signup" : "signin");
+              setAuthError("");
+              setAuthMessage("");
+            }}>
+              {authMode === "signin" ? "Belum punya akun? Daftar" : "Sudah punya akun? Masuk"}
+            </button>
+            <div className="login-note"><span>↗</span><span>Setiap akun terdaftar memiliki akses admin penuh untuk mengelola semua bucket dan file.</span></div>
           </form>
         </div>
       </main>
