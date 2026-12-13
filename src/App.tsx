@@ -52,6 +52,7 @@ function App() {
   const [buckets, setBuckets] = useState<Bucket[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [files, setFiles] = useState<StoredFile[]>([]);
+  const [fileLayout, setFileLayout] = useState<"list" | "grid">("list");
   const [view, setView] = useState<View>("dashboard");
   const [selectedBucket, setSelectedBucket] = useState<Bucket | null>(null);
   const [selectedFolder, setSelectedFolder] = useState<Folder | null>(null);
@@ -424,7 +425,7 @@ function App() {
     if (event.target.files) await uploadFiles(event.target.files);
   }
 
-  async function handleDrop(event: DragEvent<HTMLDivElement>) {
+  async function handleDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     setDragging(false);
     await uploadFiles(event.dataTransfer.files);
@@ -704,14 +705,33 @@ function App() {
                 </>
               )}
               {selectedFolder && (
-                <>
-                  <div className={`upload-zone ${dragging ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => void handleDrop(event)}>
-                    <div className="upload-symbol">↑</div><strong>{busy ? "Mengunggah file..." : "Tarik file ke sini untuk mengunggah"}</strong><span>atau</span><button className="button secondary small" onClick={() => fileInput.current?.click()} disabled={busy}>Pilih file</button><small>PDF, DOCX, XLSX, JPG · maks. 25 MB/file</small>
-                    <input ref={fileInput} className="visually-hidden" type="file" accept=".pdf,.docx,.xlsx,.jpg,.jpeg" multiple onChange={(event) => void handleFileChange(event)} />
+                <section
+                  className={`drive-files ${dragging ? "dragging" : ""}`}
+                  onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+                  onDragLeave={(event) => {
+                    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                      setDragging(false);
+                    }
+                  }}
+                  onDrop={(event) => void handleDrop(event)}
+                >
+                  <div className="drive-files-toolbar">
+                    <div className="file-list-heading"><div><h3>Dokumen</h3><span>{filesForFolder.length} file</span></div></div>
+                    <div className="drive-file-controls">
+                      <span className="drop-hint">Seret file ke sini untuk mengunggah</span>
+                      <button className="button primary small" type="button" onClick={() => fileInput.current?.click()} disabled={busy}>{busy ? "Mengunggah..." : "＋ Unggah file"}</button>
+                      <div className="layout-switch" role="group" aria-label="Tampilan file">
+                        <button className={fileLayout === "list" ? "active" : ""} type="button" aria-label="Tampilan daftar" aria-pressed={fileLayout === "list"} onClick={() => setFileLayout("list")}>☷</button>
+                        <button className={fileLayout === "grid" ? "active" : ""} type="button" aria-label="Tampilan kisi" aria-pressed={fileLayout === "grid"} onClick={() => setFileLayout("grid")}>▦</button>
+                      </div>
+                    </div>
                   </div>
-                  <div className="file-list-heading"><div><h3>Dokumen</h3><span>{filesForFolder.length} file</span></div></div>
-                  <FileTable files={filesForFolder} onDownload={downloadFile} onRename={editFile} onDelete={removeFile} busy={busy} />
-                </>
+                  {fileLayout === "list"
+                    ? <FileTable files={filesForFolder} onDownload={downloadFile} onRename={editFile} onDelete={removeFile} busy={busy} />
+                    : <FileGrid files={filesForFolder} onDownload={downloadFile} onRename={editFile} onDelete={removeFile} busy={busy} />}
+                  {dragging && <div className="drop-overlay" role="status">Lepaskan file untuk mengunggah</div>}
+                  <input ref={fileInput} className="visually-hidden" type="file" accept=".pdf,.docx,.xlsx,.jpg,.jpeg" multiple onChange={(event) => void handleFileChange(event)} />
+                </section>
               )}
             </section>
           )}
@@ -733,6 +753,28 @@ function App() {
 function FileTable({ files, onDownload, onRename, onDelete, busy, showLocation = false }: { files: StoredFile[]; onDownload: (file: StoredFile) => void; onRename: (file: StoredFile) => void; onDelete: (file: StoredFile) => void; busy: boolean; showLocation?: boolean }) {
   if (files.length === 0) return <div className="empty-state">Belum ada file. Unggah dokumen untuk mulai mengisi penyimpanan.</div>;
   return <div className="table-wrap"><table className="file-table"><thead><tr><th>NAMA FILE</th>{showLocation && <th>LOKASI</th>}<th>UKURAN</th><th>TANGGAL UNGGAH</th><th>AKSI</th></tr></thead><tbody>{files.map((file) => <tr key={file.id}><td><div className="file-name-cell"><span className={`file-type ${file.extension}`}>{file.extension.toUpperCase()}</span><span><strong>{file.name}</strong><small>{file.content_type}</small></span></div></td>{showLocation && <td><span className="location-cell">{file.buckets?.name ?? "—"} <span>/</span> {file.folders?.name ?? "—"}</span></td>}<td className="nowrap">{formatBytes(Number(file.size))}</td><td className="nowrap">{formatDate(file.uploaded_at)}</td><td><div className="file-actions"><button title="Ubah nama file" aria-label={`Ubah nama ${file.name}`} disabled={busy} onClick={() => onRename(file)}>✎</button><button title="Unduh file" aria-label={`Unduh ${file.name}`} onClick={() => onDownload(file)}>↓</button><button title="Hapus file" aria-label={`Hapus ${file.name}`} disabled={busy} onClick={() => onDelete(file)}>×</button></div></td></tr>)}</tbody></table></div>;
+}
+
+function FileGrid({ files, onDownload, onRename, onDelete, busy }: { files: StoredFile[]; onDownload: (file: StoredFile) => void; onRename: (file: StoredFile) => void; onDelete: (file: StoredFile) => void; busy: boolean }) {
+  if (files.length === 0) return <div className="empty-state">Belum ada file. Unggah dokumen untuk mulai mengisi penyimpanan.</div>;
+  return (
+    <div className="file-grid">
+      {files.map((file) => (
+        <article className="file-card" key={file.id}>
+          <div className="file-card-preview"><span className={`file-type ${file.extension}`}>{file.extension.toUpperCase()}</span></div>
+          <div className="file-card-details">
+            <strong title={file.name}>{file.name}</strong>
+            <small>{formatBytes(Number(file.size))} · {formatDate(file.uploaded_at)}</small>
+            <div className="file-actions">
+              <button title="Ubah nama file" aria-label={`Ubah nama ${file.name}`} disabled={busy} onClick={() => onRename(file)}>✎</button>
+              <button title="Unduh file" aria-label={`Unduh ${file.name}`} onClick={() => onDownload(file)}>↓</button>
+              <button title="Hapus file" aria-label={`Hapus ${file.name}`} disabled={busy} onClick={() => onDelete(file)}>×</button>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
 }
 
 export default App;
